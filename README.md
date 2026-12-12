@@ -58,10 +58,10 @@ Students apply to dozens of internships across **LinkedIn, Internshala, Unstop**
 
 ```mermaid
 flowchart LR
-    A[➕ Add application] --> B[⏰ Follow-ups set<br/>+3 and +7 days]
-    B --> C[✏️ Update status<br/>as the process moves]
-    C --> D[📅 Check Due today<br/>every day]
-    D --> E[🔍 Find anything with<br/>stats, filter, search]
+    A["Add application"] --> B["Follow-ups set automatically: +3 and +7 days"]
+    B --> C["Update status as the process moves"]
+    C --> D["Check Due today every day"]
+    D --> E["Find anything with stats, filter and search"]
 ```
 
 1. Add an application with the form on the left; follow-up dates appear on its card.
@@ -102,20 +102,20 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    subgraph Client["🎨 React client (Vite)"]
-        P[Pages<br/>Home · DueToday] --> C[Components<br/>Form · List · Filters · Stats]
-        C --> API[api/applications.js]
+    subgraph Client["React client - Vite"]
+        P["Pages: Home, DueToday"] --> C["Components: Form, List, Filters, Stats"]
+        C --> API["api/applications.js"]
     end
-    subgraph Server["⚙️ Express API"]
-        R[Routes<br/>+ ObjectId check] --> CT[Controllers]
-        CT --> M[Mongoose model<br/>validation + hooks]
-        EH[Central errorHandler]
+    subgraph Server["Express API"]
+        R["Routes + ObjectId check"] --> CT["Controllers"]
+        CT --> M["Mongoose model: validation + hooks"]
+        EH["Central errorHandler"]
     end
-    DB[(🗄️ MongoDB Atlas<br/>applications)]
-    API -- "/api/... (Vite proxy)" --> R
+    DB[("MongoDB Atlas")]
+    API -->|"/api requests via Vite proxy"| R
     M --> DB
-    CT -. errors .-> EH
-    EH -- "JSON { error }" --> API
+    CT -.->|errors| EH
+    EH -->|"JSON error response"| API
 ```
 
 <details>
