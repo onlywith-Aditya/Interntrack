@@ -126,6 +126,13 @@ describe('PUT /api/applications/:id', () => {
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/not a valid status/);
   });
+
+  it('returns 404 for a valid but non-existent ObjectId', async () => {
+    const id = new mongoose.Types.ObjectId();
+    const res = await request(app).put(`/api/applications/${id}`).send({});
+    expect(res.status).toBe(404);
+    expect(res.body.error).toBe('Application not found');
+  });
 });
 
 describe('DELETE /api/applications/:id', () => {
