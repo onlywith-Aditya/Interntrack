@@ -83,12 +83,12 @@ export default function ApplicationForm({ initial, onSubmit, onCancel }) {
       <div className="grid">
         <label>
           Company *
-          <input id="company" name="company" value={values.company} onChange={handleChange} maxLength={100} />
+          <input id="company" name="company" value={values.company} onChange={handleChange} maxLength={100} aria-required="true" />
           {errors.company && <small className="err">{errors.company}</small>}
         </label>
         <label>
           Role *
-          <input id="role" name="role" value={values.role} onChange={handleChange} />
+          <input id="role" name="role" value={values.role} onChange={handleChange} aria-required="true" />
           {errors.role && <small className="err">{errors.role}</small>}
         </label>
         <label>
@@ -119,6 +119,7 @@ export default function ApplicationForm({ initial, onSubmit, onCancel }) {
             name="dateApplied"
             type="date"
             max={todayISO()}
+            aria-required="true"
             value={values.dateApplied}
             onChange={handleChange}
           />
