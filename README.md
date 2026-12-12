@@ -33,9 +33,9 @@ Students apply to dozens of internships across LinkedIn, Internshala, Unstop and
 |---|---|
 | Frontend | React (Vite), React Router, plain CSS |
 | Backend | Node.js, Express 5 |
-| Database | MongoDB Atlas with Mongoose 9 |
+| Database | MongoDB Atlas with Mongoose 8 |
 | Testing | Jest, Supertest, mongodb-memory-server |
-| AI tooling | Code0 VS Code extension (see [AI development experience](#ai-development-experience)) |
+| AI tooling | CodeZero (Code0) VS Code extension by Frigga (see [AI development experience](#ai-development-experience)) |
 
 ## Architecture
 
@@ -58,7 +58,7 @@ interntrack/
 │   │   ├── middleware/errorHandler.js        # one place that turns errors into JSON
 │   │   ├── app.js                            # builds the Express app (imported by tests)
 │   │   └── server.js                         # loads .env, connects DB, starts listening
-│   ├── tests/applications.test.js            # 16 API tests on an in-memory MongoDB
+│   ├── tests/applications.test.js            # 17 API tests on an in-memory MongoDB
 │   └── .env.example
 ├── client/
 │   └── src/
@@ -149,21 +149,31 @@ cd server
 npm test
 ```
 
-The tests start a fresh in-memory MongoDB for every run, so they never touch your Atlas data. The first run downloads a MongoDB binary, which takes a minute.
+The tests start a fresh in-memory MongoDB for every run, so they never touch your Atlas data. The first run downloads a MongoDB binary (pinned to 8.0.4 in `package.json`), which can take a few minutes.
+
+Result: **17 tests passing**.
 
 | Area | What is tested |
 |---|---|
 | Create | valid → 201 with correct follow-ups; missing company → 400; future date → 400; client-sent follow-ups ignored |
 | Read | unknown id → 404; invalid id → 400 |
-| Update | → 200; changing `dateApplied` recalculates follow-ups; invalid status → 400 |
+| Update | → 200; changing `dateApplied` recalculates follow-ups; invalid status → 400; unknown id → 404 |
 | Delete | → 204, then GET → 404 |
 | List | status filter; case-insensitive search; invalid status filter → 400 |
 | Due / stats | only open applications due today; counts per status with zeros filled in |
 | Routing | unknown route → JSON 404 |
 
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `querySrv ECONNREFUSED` when starting the server | Your network or VPN blocks the DNS lookup that `mongodb+srv://` needs. Turn off the VPN, or add `DNS_SERVERS=8.8.8.8,1.1.1.1` to `server/.env`. |
+| `Could not connect to any servers in your MongoDB Atlas cluster` | Add your current IP in Atlas → *Network Access*. |
+| `bad auth : authentication failed` | Wrong user/password in `MONGO_URI`. Passwords with `@ : / #` must be URL-encoded, or use a letters-and-numbers password. |
+| Frontend shows `Request failed (502)` | The API is not running. Start it with `npm run dev` in `server`. |
+
 ## Screenshots
 
-<!-- TODO (Aditya): add your own screenshots to docs/screenshots and keep these lines -->
 | Dashboard | Due today |
 |---|---|
 | ![Dashboard](docs/screenshots/home.png) | ![Due today](docs/screenshots/due-today.png) |
@@ -175,24 +185,38 @@ The tests start a fresh in-memory MongoDB for every run, so they never touch you
 - **No reminders are sent:** follow-ups are shown in the app, not emailed.
 - **Clearing a field while editing** (e.g. removing the stipend) keeps the old value, because empty fields are not sent.
 - **No pagination:** fine for a few hundred applications per user.
+- **Mongoose 9 is not used:** with Mongoose 9 (MongoDB driver 7) every Jest test failed with *"Missing required sub-document 'driver' in the client metadata document"*, although the same connection worked in a plain Node script. The project uses Mongoose 8, which works both in Jest and against Atlas.
 
 ## AI development experience
 
-<!--
-TODO (Aditya): write this section yourself, honestly, after really using Code0.
-Frigga Cloud requires 3–5 activities, and for each: what you asked Code0, how it helped,
-what you verified yourself, and the outcome. Delete this comment when done.
--->
+I used **CodeZero** (Code0), Frigga's AI coding extension for VS Code, with a free OpenRouter model, for four development activities. For each one I recorded what CodeZero did, what I checked myself and the final outcome. Two of the four suggestions turned out to be wrong, which is why verifying the AI output was the most important part.
 
-I used the **Code0 VS Code extension** during development for:
+### 1. Understanding the follow-up date hooks
+- **Task:** asked CodeZero to explain the `pre('save')` and `pre('findOneAndUpdate')` hooks in `server/src/models/Application.js` and why both are needed.
+- **How CodeZero helped:** it explained that save hooks run on `create()`/`save()` but are skipped by `findByIdAndUpdate`, so the second hook keeps follow-up dates correct when a PUT request edits `dateApplied`; and that `timestamps: true` makes Mongoose add a `$set` (for `updatedAt`), so `dateApplied` can be at the top level or inside `$set`.
+- **What I verified:** read the code against its explanation and linked it to a real bug found earlier: the test *"recalculates follow-ups when dateApplied changes"* failed because the first version of the hook only looked inside `$set`. After fixing the hook, the test passed.
+- **Outcome:** explanation confirmed correct; I can explain why the model needs two hooks.
 
-1. **Task:** …
-   **How Code0 helped:** …
-   **What I verified myself:** …
-   **Outcome:** …
+### 2. Writing a new API test
+- **Task:** asked CodeZero to write a Jest + Supertest test: `PUT /api/applications/:id` with a valid but non-existent id should return `404 { error: "Application not found" }`.
+- **How CodeZero helped:** it read the test file and the controller and wrote a test in the same style.
+- **What I verified:** CodeZero's first file write **replaced the whole test file with only the new test**. It noticed and rewrote the full file. I compared the result with the previous version: all 16 original tests were unchanged and only the new test was added. I then ran `npm test` myself: 17 passed.
+- **Outcome:** test added (17 total). Lesson: review the diff of AI edits instead of trusting "the test passes".
 
-2. **Task:** …
-3. **Task:** …
+### 3. Debugging a test failure
+- **Task:** asked CodeZero why every Jest test failed with *"Missing required sub-document 'driver' in the client metadata document"* under Mongoose 9, while connecting outside Jest worked.
+- **How CodeZero helped:** it suggested installing `mongodb-memory-server@8` and deleting `node_modules`.
+- **What I verified:** the advice was **incorrect**. It confused the npm package version with the MongoDB binary version (`"version": "8.0.4"` in `package.json`); the test log showed that 8.0.4 *was* downloaded; and it ignored that a standalone Node script connected successfully (`CONNECTED OK`), which pointed to an issue with Mongoose 9's driver inside Jest.
+- **Outcome:** I did **not** apply the suggestion. Switching to Mongoose 8 fixed the problem and all tests pass. Lesson: check AI debugging advice against logs and an isolated reproduction before running commands.
+
+### 4. Code review of the form component
+- **Task:** asked CodeZero to review `client/src/components/ApplicationForm.jsx` for bugs and edge cases, listing them without changing the file.
+- **How CodeZero helped:** it listed nine findings, including a "high severity" NaN stipend bug, a date boundary mismatch, an error message that persists after Cancel, and missing `aria-required` attributes.
+- **What I verified:** a NaN stipend cannot reach the server (the input is `type="number"`, and `JSON.stringify` turns NaN into `null`), and its proposed fix was logically wrong; the Cancel issue does not exist because React remounts the form through its `key` prop; the date check uses server local time, not UTC as claimed. The `aria-required` finding was valid.
+- **Outcome:** applied only the accessibility fix (`aria-required="true"` on Company, Role and Date applied), checked the diff and tested the form in the browser. Rejected the other findings with reasons.
+
+### Other AI assistance
+I also used **Claude** (Anthropic) as a pair programmer to scaffold the project structure and to help investigate setup problems (MongoDB Atlas DNS and IP access, the Jest/Mongoose version issue). I reviewed, ran and tested the code myself and can explain every part of it.
 
 ## Author
 
