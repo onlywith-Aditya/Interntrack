@@ -1,0 +1,13 @@
+# Dependencies
+node_modules/
+
+# Secrets: never commit real connection strings
+.env
+
+# Build output
+client/dist/
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
